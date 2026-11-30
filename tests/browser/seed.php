@@ -1,4 +1,14 @@
 <?php
+/*
+Equipo: 3
+Integrantes:
+Gonzalez Padilla Emiliano
+Gonzalez Rodarte Ricardo Fabian
+Lagunas Villalobos Christofer Abraham
+López Moreno Diana Gabriela
+Sección: D03
+Calendario: 2026B
+*/
 
 $db = new PDO('sqlite:'.getenv('DB_DATABASE'));
 $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
