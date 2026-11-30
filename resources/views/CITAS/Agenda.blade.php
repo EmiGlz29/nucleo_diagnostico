@@ -162,7 +162,7 @@
                     </div>
                 </div>
 
-                <form action="{{ $cita ? route('citas.update', $cita->codigocita) : route('citas.store') }}" method="POST" id="appointment-form">
+                <form action="{{ $cita ? route('citas.update', [$cita->codigocita, $cita->codigopaciente]) : route('citas.store') }}" method="POST" id="appointment-form">
                     @csrf
                     @if ($cita)
                         @method('PUT')

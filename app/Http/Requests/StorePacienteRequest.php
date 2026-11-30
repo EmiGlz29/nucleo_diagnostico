@@ -23,14 +23,14 @@ class StorePacienteRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'codigo' => 'required|integer|unique:Paciente',
+            'codigo' => 'required|integer|min:1|max:2147483647|unique:Paciente',
             'nombre' => 'required|string|max:255',
             'direccion' => 'required|string|max:255',
-            'telefono' => 'required|string|max:20',
+            'telefono' => 'required|string|max:15',
             'fecha_nac' => 'required|date',
-            'sexo' => 'required',
+            'sexo' => 'required|string|max:20',
             'edad' => 'required|integer|min:0',
-            'estatura' => 'required|numeric|min:0',
+            'estatura' => 'required|numeric|min:0|max:999.99',
         ];
     }
 

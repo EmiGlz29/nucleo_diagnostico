@@ -5,7 +5,7 @@
     <title>Receta médica</title>
     <style>
         @page { margin: 34px 42px; }
-        body { color: #17324d; font-family: DejaVu Sans, sans-serif; font-size: 12px; line-height: 1.55; }
+        body { color: #17324d; font-family: Helvetica, sans-serif; font-size: 12px; line-height: 1.55; }
         .header { border-bottom: 2px solid #087fb5; margin-bottom: 22px; padding-bottom: 14px; }
         .logo { height: 88px; width: auto; }
         .brand { color: #087fb5; font-size: 20px; font-weight: bold; margin: 8px 0 0; }

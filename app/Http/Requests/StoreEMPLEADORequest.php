@@ -23,14 +23,14 @@ class StoreEMPLEADORequest extends FormRequest
     public function rules(): array
     {
         return [
-            'codigo' => 'required|integer|unique:Empleado',
+            'codigo' => 'required|integer|min:1|max:2147483647|unique:Empleado',
             'nombre' => 'required|string|max:255',
             'direccion' => 'required|string|max:255',
-            'telefono' => 'required|string|max:20',
+            'telefono' => 'required|string|max:15',
             'fecha_nac' => 'required|date',
-            'sexo' => 'required',
-            'salario' => 'required|numeric|min:0',
-            'turno' => 'required|string|max:50',
+            'sexo' => 'required|string|max:20',
+            'salario' => 'required|numeric|min:0|max:99999999.99',
+            'turno' => 'required|string|max:20',
             'contraseña' => 'required|string|min:6',
         ];
     }

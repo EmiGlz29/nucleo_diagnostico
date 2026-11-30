@@ -23,13 +23,13 @@ class StoreDoctorRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'codigo' => 'required|integer|unique:Doctor',
+            'codigo' => 'required|integer|min:1|max:2147483647|unique:Doctor',
             'nombre' => 'required|string|max:255',
             'direccion' => 'required|string|max:255',
-            'telefono' => 'required|string|max:20',
+            'telefono' => 'required|string|max:15',
             'fecha_nac' => 'required|date',
-            'sexo' => 'required',
-            'especialidad' => 'required|string|max:255',
+            'sexo' => 'required|string|max:20',
+            'especialidad' => 'required|string|max:100',
             'contraseña' => 'required|string|min:6',
         ];
     }

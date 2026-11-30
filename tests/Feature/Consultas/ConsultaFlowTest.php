@@ -1,9 +1,11 @@
 <?php
 
+use App\Models\Administrador;
 use App\Models\Consulta;
 use App\Models\Doctor;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 
 beforeEach(function () {
     Doctor::query()->create([
@@ -138,7 +140,7 @@ test('administrator sees appointments for every doctor', function () {
         ->assertSee('PACIENTE DOS');
 });
 
-test('doctor saves a sanitized consultation and downloads receta.pdf', function () {
+test('doctor saves a sanitized consultation and downloads the prescription', function () {
     logInAsDoctorForConsultaFlow($this);
 
     $this->get(route('consultas.create', [21, 11]))
@@ -146,16 +148,17 @@ test('doctor saves a sanitized consultation and downloads receta.pdf', function 
         ->assertSee('PARACETAMOL');
 
     $response = $this->post(route('consultas.store'), [
-        'codigocita' => ' 21 ',
-        'codigopaciente' => ' 11 ',
+        'codigo_cita' => ' 21 ',
+        'codigo_paciente' => ' 11 ',
         'codigo_med' => ' 1 ',
-        'diagnostico' => '  Diagnóstico de prueba  ',
+        'diagnostico' => '  Diagnóstico de prueba para niño  ',
         'dias_tratamiento' => ' 5 ',
         'horario_suministro' => ' Cada 8 horas ',
     ]);
 
+    $response->assertSessionHasNoErrors();
     $consulta = Consulta::query()->firstOrFail();
-    expect($consulta->diagnostico)->toBe('Diagnóstico de prueba');
+    expect($consulta->diagnostico)->toBe('Diagnóstico de prueba para niño');
     expect($consulta->horario_suministro)->toBe('Cada 8 horas');
     $response->assertRedirect(route('consultas.show', $consulta));
 
@@ -165,8 +168,103 @@ test('doctor saves a sanitized consultation and downloads receta.pdf', function 
         ->assertSee('PACIENTE UNO')
         ->assertSee('JOSUE FRANCISCO RAMIREZ LUGO');
 
-    $pdf = $this->get(route('consultas.receta', $consulta));
-    $pdf->assertOk()->assertHeader('content-type', 'application/pdf');
-    expect($pdf->headers->get('content-disposition'))->toContain('receta.pdf');
-    expect(substr($pdf->getContent(), 0, 5))->toBe('%PDF-');
+    $originalPublicPath = public_path();
+    $temporaryPublicPath = sys_get_temp_dir().DIRECTORY_SEPARATOR.'nucleo-pdf-test-'.bin2hex(random_bytes(16));
+
+    try {
+        File::ensureDirectoryExists($temporaryPublicPath.DIRECTORY_SEPARATOR.'recetas');
+        File::copy($originalPublicPath.DIRECTORY_SEPARATOR.'NDBackground.png', $temporaryPublicPath.DIRECTORY_SEPARATOR.'NDBackground.png');
+        $this->app->usePublicPath($temporaryPublicPath);
+
+        $pdf = $this->get(route('consultas.receta', $consulta));
+        $pdf->assertOk()->assertHeader('content-type', 'application/pdf');
+        expect($pdf->headers->get('content-disposition'))->toContain("receta_consulta_{$consulta->codigo}.pdf");
+        expect(substr($pdf->getContent(), 0, 5))->toBe('%PDF-');
+        expect($pdf->getContent())->toContain('/WinAnsiEncoding');
+        expect(file_get_contents($temporaryPublicPath.DIRECTORY_SEPARATOR.'recetas'.DIRECTORY_SEPARATOR."receta_consulta_{$consulta->codigo}.pdf"))
+            ->toBe($pdf->getContent());
+
+        preg_match_all('/stream\r?\n(.*?)\r?\nendstream/s', $pdf->getContent(), $streams);
+        $decodedStreams = array_map(fn (string $stream) => @gzuncompress($stream) ?: '', $streams[1]);
+        expect(implode("\n", $decodedStreams))
+            ->toContain(mb_convert_encoding('Diagnóstico de prueba para niño', 'Windows-1252', 'UTF-8'))
+            ->toContain('PACIENTE UNO');
+    } finally {
+        $this->app->usePublicPath($originalPublicPath);
+        File::deleteDirectory($temporaryPublicPath);
+    }
+});
+
+test('consultations reject invalid prescription data', function () {
+    logInAsDoctorForConsultaFlow($this);
+
+    $this->post(route('consultas.store'), [
+        'codigo_cita' => 21,
+        'codigo_paciente' => 11,
+        'codigo_med' => 999,
+        'diagnostico' => ' ',
+        'dias_tratamiento' => 0,
+        'horario_suministro' => ' ',
+    ])->assertSessionHasErrors(['codigo_med', 'diagnostico', 'dias_tratamiento', 'horario_suministro']);
+
+    expect(Consulta::query()->count())->toBe(0);
+});
+
+test('a doctor cannot create or view another doctors consultations', function () {
+    $consulta = Consulta::query()->create([
+        'codigo_cita' => 22,
+        'codigo_paciente' => 12,
+        'codigo_doctor' => 4,
+        'codigo_med' => 1,
+        'diagnostico' => 'Diagnóstico privado',
+        'dias_tratamiento' => 5,
+        'horario_suministro' => 'Cada 8 horas',
+    ]);
+
+    logInAsDoctorForConsultaFlow($this);
+
+    $this->post(route('consultas.store'), [
+        'codigo_cita' => 22,
+        'codigo_paciente' => 12,
+        'codigo_med' => 1,
+        'diagnostico' => 'Diagnóstico',
+        'dias_tratamiento' => 5,
+        'horario_suministro' => 'Cada 8 horas',
+    ])->assertForbidden();
+    $this->get(route('consultas.show', $consulta))->assertForbidden();
+    $this->get(route('consultas.receta', $consulta))->assertForbidden();
+
+    expect(Consulta::query()->count())->toBe(1);
+});
+
+test('consultation history is limited to the doctor but available to the administrator', function () {
+    foreach ([[21, 11, 3], [22, 12, 4]] as [$cita, $paciente, $doctor]) {
+        Consulta::query()->create([
+            'codigo_cita' => $cita,
+            'codigo_paciente' => $paciente,
+            'codigo_doctor' => $doctor,
+            'codigo_med' => 1,
+            'diagnostico' => 'Diagnóstico',
+            'dias_tratamiento' => 5,
+            'horario_suministro' => 'Cada 8 horas',
+        ]);
+    }
+
+    $this->actingAs(Doctor::query()->findOrFail(3))
+        ->get(route('consultas.index'))
+        ->assertOk()
+        ->assertSee('PACIENTE UNO')
+        ->assertDontSee('PACIENTE DOS');
+
+    DB::table('Administrador')->insert([
+        'codigo' => 1,
+        'nombre' => 'ADMINISTRADOR DE PRUEBA',
+        'contraseña' => 'admin-clave',
+    ]);
+
+    $this->actingAs(Administrador::query()->findOrFail(1))
+        ->get(route('consultas.index'))
+        ->assertOk()
+        ->assertSee('PACIENTE UNO')
+        ->assertSee('PACIENTE DOS');
 });

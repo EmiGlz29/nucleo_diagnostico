@@ -44,7 +44,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/medicamentos/{medicamento}/editar', [MedicamentoController::class, 'edit'])->middleware('can:gestionar-altas')->name('medicamentos.edit');
     Route::put('/medicamentos/{medicamento}', [MedicamentoController::class, 'update'])->middleware('can:gestionar-altas')->name('medicamentos.update');
     Route::get('/medicamentos/mostrar', [MedicamentoController::class, 'index'])->name('medicamentos.index');
-
+    // Rutas para consultas
     Route::get('/consultas', [ConsultaController::class, 'index'])->name('consultas.index');
     Route::post('/consultas', [ConsultaController::class, 'store'])->name('consultas.store');
     Route::get('/consultas/{consulta}', [ConsultaController::class, 'show'])->name('consultas.show');
